@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: note-service
+  namespace: msa-memo-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: note-service
+  template:
+    metadata:
+      labels:
+        app: note-service
+    spec:
+      containers:
+      - name: note-service
+        image: msa-memo-app/note-service:latest
+        ports:
+        - containerPort: 8002
+        env:
+        - name: DB_HOST
+          value: "note-postgresql"
+        - name: DB_NAME
+          value: "note_db"
+        - name: DB_USER
+          valueFrom:
+            configMapKeyRef:
+              name: msa-memo-config
+              key: DB_USER
+        - name: DB_PASSWORD
+          valueFrom:
+            configMapKeyRef:
+              name: msa-memo-config
+              key: DB_PASSWORD
+        - name: DB_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: msa-memo-config
+              key: DB_PORT
+        - name: SECRET_KEY
+          valueFrom:
+            configMapKeyRef:
+              name: msa-memo-config
+              key: AUTH_SECRET_KEY
+        - name: ALGORITHM
+          valueFrom:
+            configMapKeyRef:
+              name: msa-memo-config
+              key: AUTH_ALGORITHM
+        - name: AUTH_SERVICE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: msa-memo-config
+              key: AUTH_SERVICE_URL
+        - name: USER_SERVICE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: msa-memo-config
+              key: USER_SERVICE_URL
+        - name: ALLOWED_ORIGINS
+          valueFrom:
+            configMapKeyRef:
+              name: msa-memo-config
+              key: ALLOWED_ORIGINS
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8002
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8002
+          initialDelaySeconds: 5
+          periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: note-service
+  namespace: msa-memo-app
+spec:
+  selector:
+    app: note-service
+  ports:
+  - port: 8002
+    targetPort: 8002
+  type: ClusterIP

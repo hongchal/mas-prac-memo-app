@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "msa-memo-app.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "msa-memo-app.labels" . | nindent 4 }}
+data:
+  # Auth Service Config
+  AUTH_SECRET_KEY: {{ .Values.config.secretKey | quote }}
+  AUTH_ALGORITHM: {{ .Values.config.algorithm | quote }}
+  AUTH_ACCESS_TOKEN_EXPIRE_MINUTES: {{ .Values.config.accessTokenExpireMinutes | quote }}
+  AUTH_REFRESH_TOKEN_EXPIRE_DAYS: {{ .Values.config.refreshTokenExpireDays | quote }}
+  
+  # Database Config
+  DB_USER: "postgres"
+  DB_PASSWORD: {{ .Values.database.postgresql.auth.postgresPassword | quote }}
+  DB_PORT: "5432"
+  
+  # Service URLs
+  AUTH_SERVICE_URL: "http://{{ include "msa-memo-app.fullname" . }}-auth-service:{{ .Values.services.auth.port }}"
+  USER_SERVICE_URL: "http://{{ include "msa-memo-app.fullname" . }}-user-service:{{ .Values.services.user.port }}"
+  NOTE_SERVICE_URL: "http://{{ include "msa-memo-app.fullname" . }}-note-service:{{ .Values.services.note.port }}"
+  
+  # CORS Origins
+  ALLOWED_ORIGINS: {{ .Values.config.allowedOrigins | quote }}

@@ -1,0 +1,176 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Databases
+  auth-db:
+    image: postgres:15-alpine
+    container_name: auth-db
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - msa-network
+
+  user-db:
+    image: postgres:15-alpine
+    container_name: user-db
+    environment:
+      POSTGRES_DB: user_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    volumes:
+      - user-db-data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    networks:
+      - msa-network
+
+  note-db:
+    image: postgres:15-alpine
+    container_name: note-db
+    environment:
+      POSTGRES_DB: note_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    volumes:
+      - note-db-data:/var/lib/postgresql/data
+    ports:
+      - "5434:5432"
+    networks:
+      - msa-network
+
+  # Redis
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    networks:
+      - msa-network
+
+  # Auth Service
+  auth-service:
+    build:
+      context: ./services/auth-service
+      dockerfile: Dockerfile
+    container_name: auth-service
+    environment:
+      - DB_HOST=auth-db
+      - DB_NAME=auth_db
+      - DB_USER=postgres
+      - DB_PASSWORD=password
+      - DB_PORT=5432
+      - SECRET_KEY=your-secret-key-here-change-in-production
+      - REDIS_URL=redis://redis:6379
+    ports:
+      - "8000:8000"
+    depends_on:
+      - auth-db
+      - redis
+    networks:
+      - msa-network
+    restart: unless-stopped
+
+  # User Service
+  user-service:
+    build:
+      context: ./services/user-service
+      dockerfile: Dockerfile
+    container_name: user-service
+    environment:
+      - DB_HOST=user-db
+      - DB_NAME=user_db
+      - DB_USER=postgres
+      - DB_PASSWORD=password
+      - DB_PORT=5432
+      - SECRET_KEY=your-secret-key-here-change-in-production
+      - AUTH_SERVICE_URL=http://auth-service:8000
+    ports:
+      - "8001:8001"
+    depends_on:
+      - user-db
+      - auth-service
+    networks:
+      - msa-network
+    restart: unless-stopped
+
+  # Note Service
+  note-service:
+    build:
+      context: ./services/note-service
+      dockerfile: Dockerfile
+    container_name: note-service
+    environment:
+      - DB_HOST=note-db
+      - DB_NAME=note_db
+      - DB_USER=postgres
+      - DB_PASSWORD=password
+      - DB_PORT=5432
+      - SECRET_KEY=your-secret-key-here-change-in-production
+      - AUTH_SERVICE_URL=http://auth-service:8000
+      - USER_SERVICE_URL=http://user-service:8001
+    ports:
+      - "8002:8002"
+    depends_on:
+      - note-db
+      - auth-service
+      - user-service
+    networks:
+      - msa-network
+    restart: unless-stopped
+
+  # API Gateway (Kong)
+  kong:
+    image: kong:3.4
+    container_name: kong
+    environment:
+      KONG_DATABASE: "off"
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+      KONG_ADMIN_GUI_URL: http://localhost:8002
+      KONG_DECLARATIVE_CONFIG: /usr/local/kong/declarative/kong.yml
+    ports:
+      - "8080:8000"
+      - "8443:8443"
+      - "8081:8001"
+      - "8444:8444"
+    volumes:
+      - ./kong.yml:/usr/local/kong/declarative/kong.yml:ro
+    depends_on:
+      - auth-service
+      - user-service
+      - note-service
+    networks:
+      - msa-network
+    restart: unless-stopped
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - kong
+    networks:
+      - msa-network
+    restart: unless-stopped
+
+volumes:
+  auth-db-data:
+  user-db-data:
+  note-db-data:
+
+networks:
+  msa-network:
+    driver: bridge

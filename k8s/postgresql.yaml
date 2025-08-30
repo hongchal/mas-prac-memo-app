@@ -1,0 +1,173 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: auth-postgresql
+  namespace: msa-memo-app
+spec:
+  serviceName: auth-postgresql
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auth-postgresql
+  template:
+    metadata:
+      labels:
+        app: auth-postgresql
+    spec:
+      containers:
+      - name: postgresql
+        image: postgres:15-alpine
+        env:
+        - name: POSTGRES_DB
+          value: auth_db
+        - name: POSTGRES_USER
+          valueFrom:
+            configMapKeyRef:
+              name: msa-memo-config
+              key: DB_USER
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            configMapKeyRef:
+              name: msa-memo-config
+              key: DB_PASSWORD
+        ports:
+        - containerPort: 5432
+        volumeMounts:
+        - name: auth-postgresql-data
+          mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+  - metadata:
+      name: auth-postgresql-data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-postgresql
+  namespace: msa-memo-app
+spec:
+  selector:
+    app: auth-postgresql
+  ports:
+  - port: 5432
+    targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: user-postgresql
+  namespace: msa-memo-app
+spec:
+  serviceName: user-postgresql
+  replicas: 1
+  selector:
+    matchLabels:
+      app: user-postgresql
+  template:
+    metadata:
+      labels:
+        app: user-postgresql
+    spec:
+      containers:
+      - name: postgresql
+        image: postgres:15-alpine
+        env:
+        - name: POSTGRES_DB
+          value: user_db
+        - name: POSTGRES_USER
+          valueFrom:
+            configMapKeyRef:
+              name: msa-memo-config
+              key: DB_USER
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            configMapKeyRef:
+              name: msa-memo-config
+              key: DB_PASSWORD
+        ports:
+        - containerPort: 5432
+        volumeMounts:
+        - name: user-postgresql-data
+          mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+  - metadata:
+      name: user-postgresql-data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-postgresql
+  namespace: msa-memo-app
+spec:
+  selector:
+    app: user-postgresql
+  ports:
+  - port: 5432
+    targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: note-postgresql
+  namespace: msa-memo-app
+spec:
+  serviceName: note-postgresql
+  replicas: 1
+  selector:
+    matchLabels:
+      app: note-postgresql
+  template:
+    metadata:
+      labels:
+        app: note-postgresql
+    spec:
+      containers:
+      - name: postgresql
+        image: postgres:15-alpine
+        env:
+        - name: POSTGRES_DB
+          value: note_db
+        - name: POSTGRES_USER
+          valueFrom:
+            configMapKeyRef:
+              name: msa-memo-config
+              key: DB_USER
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            configMapKeyRef:
+              name: msa-memo-config
+              key: DB_PASSWORD
+        ports:
+        - containerPort: 5432
+        volumeMounts:
+        - name: note-postgresql-data
+          mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+  - metadata:
+      name: note-postgresql-data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: note-postgresql
+  namespace: msa-memo-app
+spec:
+  selector:
+    app: note-postgresql
+  ports:
+  - port: 5432
+    targetPort: 5432
